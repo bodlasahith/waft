@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 
 import { api, MyProfile } from "../api";
+import { CARD_ORIGIN } from "../config";
+import { colors, radii } from "../theme";
 
 import { EditSocialsScreen } from "./EditSocialsScreen";
 import { AvatarPickerScreen } from "./AvatarPickerScreen";
@@ -77,20 +79,52 @@ export function CardScreen() {
     );
   }
 
+  const hasSocials = profile.social_links.length > 0;
+
+  // The same URL the QR encodes, so a shared link opens the web card (or the
+  // app, once universal links land) exactly like a scan would.
+  function shareCard() {
+    const url = `${CARD_ORIGIN}/c/${profile!.card_code}`;
+    Share.share({ message: `Connect with ${profile!.name} on Waft: ${url}` }).catch(() => {});
+  }
+
   return (
-    <View style={styles.container}>
+    // Scrollable so the card plus the action row never clips on small phones.
+    <ScrollView contentContainerStyle={styles.container}>
       <QRCard
         profile={profile}
         onEditAvatar={() => setPickingAvatar(true)}
         onEditSocials={() => setEditing(true)}
       />
-    </View>
+      {hasSocials ? (
+        <Pressable
+          style={({ pressed }) => [styles.share, pressed && styles.pressed]}
+          onPress={shareCard}
+          accessibilityRole="button"
+        >
+          <Text style={styles.shareText}>Share my card</Text>
+        </Pressable>
+      ) : (
+        // First run: an empty card gives whoever scans it nothing, so make
+        // adding socials the obvious next step instead of a footer link.
+        <Pressable
+          style={({ pressed }) => [styles.setup, pressed && styles.pressed]}
+          onPress={() => setEditing(true)}
+          accessibilityRole="button"
+        >
+          <Text style={styles.setupTitle}>Add your socials →</Text>
+          <Text style={styles.setupBody}>
+            Your card is empty, so people who scan it won't find a way to reach you.
+          </Text>
+        </Pressable>
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
+    flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
 
@@ -112,4 +146,33 @@ const styles = StyleSheet.create({
     textAlign: "center",
     color: "#9CA3AF",
   },
+
+  share: {
+    marginTop: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 28,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+
+  shareText: { color: colors.text, fontWeight: "600", fontSize: 15 },
+
+  setup: {
+    marginTop: 20,
+    alignSelf: "stretch",
+    padding: 16,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+    gap: 4,
+  },
+
+  setupTitle: { color: colors.text, fontWeight: "700", fontSize: 16 },
+
+  setupBody: { color: colors.textMuted, lineHeight: 20 },
+
+  pressed: { opacity: 0.7 },
 });

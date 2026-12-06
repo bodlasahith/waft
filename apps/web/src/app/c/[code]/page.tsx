@@ -13,7 +13,17 @@ const PLATFORM_META: Record<string, { label: string; color: string; urlPrefix: s
   reddit: { label: "Reddit", color: "#FF4500", urlPrefix: "https://reddit.com/u/" },
   snapchat: { label: "Snapchat", color: "#FFFC00", urlPrefix: "" },
   facebook: { label: "Facebook", color: "#1877F2", urlPrefix: "https://facebook.com/" },
+  telegram: { label: "Telegram", color: "#229ED9", urlPrefix: "https://t.me/" },
+  slack: { label: "Slack", color: "#E01E5A", urlPrefix: "" },
+  phone: { label: "Phone", color: "#34c77b", urlPrefix: "" },
 };
+
+// Phone handles become a tel: link (digits and a leading + only), so a tap
+// on mobile starts a call or message instead of opening a web page.
+function phoneHref(handle: string): string | null {
+  const digits = handle.replace(/[^+\d]/g, "");
+  return /\d{4,}/.test(digits) ? `tel:${digits}` : null;
+}
 
 // A social's `url` is user-controlled and Zod's .url() accepts non-web
 // schemes (javascript:, data:), which would execute from an <a href> on this
@@ -69,22 +79,42 @@ export default async function CardPage({ params }: { params: Promise<{ code: str
             {user.socials.map((social: { platform: string; handle: string; url?: string }) => {
               const meta = PLATFORM_META[social.platform];
               if (!meta) return null;
-              const href = safeHref(social.url, meta.urlPrefix, social.handle);
-              if (!href) return null;
+              const href =
+                social.platform === "phone"
+                  ? phoneHref(social.handle)
+                  : safeHref(social.url, meta.urlPrefix, social.handle);
+              const badge = (
+                <span
+                  className="w-8 h-8 grid place-items-center rounded-full text-sm font-bold font-display"
+                  style={{ color: meta.color, backgroundColor: `${meta.color}1f` }}
+                >
+                  {meta.label.charAt(0)}
+                </span>
+              );
+              const tile =
+                "flex flex-col items-center gap-1.5 p-3 rounded-xl border border-[var(--border)] bg-[var(--ground-2)]/60";
+              // Platforms with no profile URL (Discord, Snapchat, Slack) still
+              // show the handle, selectable so it can be copied into that app.
+              if (!href) {
+                return (
+                  <div key={social.platform} className={tile}>
+                    {badge}
+                    <span className="text-xs text-[var(--muted)]">{meta.label}</span>
+                    <span className="text-xs font-medium select-all break-all text-center">
+                      {social.handle}
+                    </span>
+                  </div>
+                );
+              }
               return (
                 <a
                   key={social.platform}
                   href={href}
-                  target="_blank"
+                  target={href.startsWith("tel:") ? undefined : "_blank"}
                   rel="noopener noreferrer"
-                  className="flex flex-col items-center gap-1.5 p-3 rounded-xl border border-[var(--border)] bg-[var(--ground-2)]/60 hover:border-[var(--border-strong)] active:scale-[0.97] transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                  className={`${tile} hover:border-[var(--border-strong)] active:scale-[0.97] transition-[transform,border-color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]`}
                 >
-                  <span
-                    className="w-8 h-8 grid place-items-center rounded-full text-sm font-bold font-display"
-                    style={{ color: meta.color, backgroundColor: `${meta.color}1f` }}
-                  >
-                    {meta.label.charAt(0)}
-                  </span>
+                  {badge}
                   <span className="text-xs text-[var(--muted)]">{meta.label}</span>
                 </a>
               );
