@@ -23,6 +23,9 @@ import { setPendingAppleName } from "../appleName";
 // never reach production device logs.
 const debugLog: (...args: unknown[]) => void = __DEV__ ? console.log : () => {};
 
+// Matches Supabase Auth's default minimum interval between OTP emails.
+const RESEND_COOLDOWN_S = 60;
+
 WebBrowser.maybeCompleteAuthSession();
 
 // Load the native Apple module defensively. This screen's JS can reach a
@@ -90,6 +93,12 @@ export function SignInScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Code step: after a failed verify, offer a fresh code. `notice` confirms a
+  // resend; the cooldown mirrors Supabase's per-address OTP email rate limit
+  // so the button doesn't invite a "try again in N seconds" error.
+  const [codeFailed, setCodeFailed] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [resendIn, setResendIn] = useState(0);
   // True if this device has ever set a password — surfaces the password login.
   const [hasPassword, setHasPassword] = useState(false);
   // Apple sign-in is iOS-only and needs the device to support it.
@@ -183,20 +192,60 @@ export function SignInScreen() {
     });
     setBusy(false);
     if (error) setError(error.message);
-    else setStep("code");
+    else {
+      setStep("code");
+      setResendIn(RESEND_COOLDOWN_S);
+    }
+  }
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  async function resendCode() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim(),
+      options: { shouldCreateUser: true },
+    });
+    setBusy(false);
+    if (error) {
+      setError(error.message);
+      return;
+    }
+    setCode("");
+    setCodeFailed(false);
+    setNotice(`New code sent to ${email.trim()}.`);
+    setResendIn(RESEND_COOLDOWN_S);
   }
 
   async function verifyCode() {
     setBusy(true);
     setError(null);
+    setNotice(null);
     const { error } = await supabase.auth.verifyOtp({
       email: email.trim(),
       token: code.trim(),
       type: "email",
     });
     setBusy(false);
-    if (error) setError("Wrong or expired code — try again.");
+    if (error) {
+      setError("Wrong or expired code — try again.");
+      setCodeFailed(true);
+    }
     // On success onAuthStateChange in App.tsx takes over.
+  }
+
+  function changeEmail() {
+    setStep("email");
+    setCode("");
+    setError(null);
+    setNotice(null);
+    setCodeFailed(false);
   }
 
   async function signInWithProvider(provider: "google" | "apple") {
@@ -276,7 +325,17 @@ export function SignInScreen() {
             onChangeText={setCode}
           />
           <AppButton title="Verify" onPress={verifyCode} disabled={code.length < 6} busy={busy} />
-          <Pressable onPress={() => setStep("email")}>
+          {error && step !== "code" && <Text style={styles.error}>{error}</Text>}
+          {notice && <Text style={styles.notice}>{notice}</Text>}
+          {codeFailed && (
+            <AppButton
+              title={resendIn > 0 ? `Send a new code (${resendIn}s)` : "Send a new code"}
+              variant="ghost"
+              onPress={resendCode}
+              disabled={busy || resendIn > 0}
+            />
+          )}
+          <Pressable onPress={changeEmail}>
             <Text style={styles.link}>Use a different email</Text>
           </Pressable>
         </>
@@ -367,4 +426,5 @@ const styles = StyleSheet.create({
   faintLink: { color: colors.textFaint, textAlign: "center", paddingVertical: 8, fontSize: 13 },
   spinner: { marginTop: 8 },
   error: { color: colors.danger, textAlign: "center" },
+  notice: { color: colors.success, textAlign: "center" },
 });
