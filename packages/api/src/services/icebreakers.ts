@@ -13,6 +13,18 @@ const FALLBACK_ICEBREAKERS = [
   "What's one thing you're hoping to take away from this event?",
 ];
 
+// For people who meet outside an event, so nothing here can assume one.
+const GENERAL_ICEBREAKERS = [
+  "What are you working on right now that you're excited about?",
+  "What's something you've learned recently that surprised you?",
+  "What's the best thing that happened to you this week?",
+  "What's a project you'd start tomorrow if you had the time?",
+  "What's something you're really good at that most people don't know?",
+  "Who's someone you think everyone should meet?",
+  "What's been taking up most of your headspace lately?",
+  "What's a recommendation you give everyone: a book, a show, a place?",
+];
+
 const SCHEMA = {
   type: "object",
   properties: {
@@ -65,4 +77,8 @@ export async function generateIcebreakers(
 export function pickIcebreaker(icebreakers: unknown): string | null {
   if (!Array.isArray(icebreakers) || icebreakers.length === 0) return null;
   return icebreakers[Math.floor(Math.random() * icebreakers.length)];
+}
+
+export function pickGeneralIcebreaker(): string {
+  return pickIcebreaker(GENERAL_ICEBREAKERS)!;
 }

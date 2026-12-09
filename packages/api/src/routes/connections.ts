@@ -9,7 +9,7 @@ import {
   hasAttendedEvent,
   invalidateEventGraph,
 } from "../services/graph.js";
-import { pickIcebreaker } from "../services/icebreakers.js";
+import { pickGeneralIcebreaker, pickIcebreaker } from "../services/icebreakers.js";
 import { supabase } from "../lib/supabase.js";
 import { broadcast } from "../lib/liveEvents.js";
 import { requireAuth } from "../lib/auth.js";
@@ -135,6 +135,9 @@ export async function connectionRoutes(app: FastifyInstance) {
         .eq("id", eventId)
         .single();
       icebreaker = pickIcebreaker(event?.icebreakers);
+    } else if (!result.already) {
+      // Meeting outside an event still gets a starter, just a generic one.
+      icebreaker = pickGeneralIcebreaker();
     }
 
     return reply.status(201).send({
