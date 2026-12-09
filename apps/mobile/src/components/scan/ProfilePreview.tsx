@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -77,7 +77,12 @@ export default function ProfilePreview({
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
       {profile.socials.length > 0 ? (
-        <View style={styles.socials}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.socials}
+          style={styles.socialsScroll}
+        >
           {profile.socials.map((s) => {
             const badge = PLATFORM_BADGES[s.platform] ?? DEFAULT_BADGE;
             const href = socialHref(s.platform, s.handle, s.url);
@@ -101,7 +106,7 @@ export default function ProfilePreview({
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       ) : (
         <Text style={styles.noSocials}>No socials shared yet.</Text>
       )}
@@ -141,13 +146,8 @@ const styles = StyleSheet.create({
   },
   name: { color: "white", fontWeight: "700", fontSize: 24, marginTop: 12 },
   subtitle: { color: "#A7B3D1", marginTop: 6, textAlign: "center" },
-  socials: {
-    marginTop: 18,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: 8,
-  },
+  socialsScroll: { marginTop: 18, alignSelf: "stretch", flexGrow: 0 },
+  socials: { gap: 8, paddingHorizontal: 2 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,.06)",
-    maxWidth: "100%",
+    maxWidth: 220,
   },
   chipPressed: { backgroundColor: "rgba(255,255,255,.14)" },
   chipBadge: {
