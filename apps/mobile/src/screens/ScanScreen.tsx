@@ -155,6 +155,27 @@ export function ScanScreen() {
     }
   }
 
+  // Dev only: long-press the status pill to play a scan result without a
+  // camera (the simulator has none). Alternates new / already-connected.
+  const devPreview = __DEV__
+    ? () =>
+        setState({
+          kind: "connection",
+          card: {
+            id: "dev",
+            name: "Jordan Lee",
+            avatar: { color: "#F472B6", shape: "circle" },
+            socials: [
+              { platform: "instagram", handle: "jordan.lee" },
+              { platform: "linkedin", handle: "jordanlee" },
+              { platform: "x", handle: "jordan" },
+            ],
+          } as unknown as PublicCard,
+          alreadyConnected: Math.random() < 0.3,
+          icebreaker: "What's a project you'd start tomorrow if you had the time?",
+        })
+    : undefined;
+
   const subtitle =
     state.kind === "connection"
       ? state.alreadyConnected
@@ -195,7 +216,7 @@ export function ScanScreen() {
               subtitle={subtitle}
               icebreaker={state.icebreaker}
               onDone={resume}
-              delayMs={state.alreadyConnected ? 300 : 1400}
+              delayMs={state.alreadyConnected ? 300 : 650}
             />
           </>
         )}
@@ -211,7 +232,10 @@ export function ScanScreen() {
       </ScanOverlay>
       {(state.kind === "scanning" || state.kind === "processing" || state.kind === "error") && (
         <View style={styles.overlay}>
-          <Text style={[styles.overlayText, state.kind === "error" && styles.overlayError]}>
+          <Text
+            style={[styles.overlayText, state.kind === "error" && styles.overlayError]}
+            onLongPress={devPreview}
+          >
             {state.kind === "processing"
               ? "Connecting…"
               : state.kind === "error"

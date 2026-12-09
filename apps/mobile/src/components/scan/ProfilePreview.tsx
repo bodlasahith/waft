@@ -6,8 +6,6 @@ import Animated, {
   withDelay,
   withSpring,
 } from "react-native-reanimated";
-import Svg from "react-native-svg";
-import { AvatarNode } from "../AvatarNode";
 import { DEFAULT_BADGE, PLATFORM_BADGES, platformName, socialHref } from "../../socials";
 
 interface Social {
@@ -34,7 +32,8 @@ interface Props {
 
 /**
  * Bottom sheet shown after a successful scan: who you just met, their socials
- * (tap to open the native app / profile), and the AI icebreaker.
+ * (tap to open the native app / profile), and the AI icebreaker. Their avatar
+ * is in the connection animation above, so the sheet leads with the name.
  */
 export default function ProfilePreview({
   visible,
@@ -43,7 +42,7 @@ export default function ProfilePreview({
   icebreaker,
   onDone,
   doneLabel = "Scan next",
-  delayMs = 1400,
+  delayMs = 650,
 }: Props) {
   const translate = useSharedValue(120);
 
@@ -63,16 +62,6 @@ export default function ProfilePreview({
   return (
     <Animated.View style={[styles.sheet, style]}>
       <View style={styles.handle} />
-      <Svg width={70} height={70}>
-        <AvatarNode
-          x={35}
-          y={35}
-          r={26}
-          color={profile.avatar?.color ?? "#6E7DFF"}
-          shape={profile.avatar?.shape}
-          initial={profile.name.charAt(0)}
-        />
-      </Svg>
       <Text style={styles.name}>{profile.name}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
@@ -144,7 +133,7 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,.15)",
     marginBottom: 18,
   },
-  name: { color: "white", fontWeight: "700", fontSize: 24, marginTop: 12 },
+  name: { color: "white", fontWeight: "700", fontSize: 24, textAlign: "center" },
   subtitle: { color: "#A7B3D1", marginTop: 6, textAlign: "center" },
   socialsScroll: { marginTop: 18, alignSelf: "stretch", flexGrow: 0 },
   socials: { gap: 8, paddingHorizontal: 2 },
