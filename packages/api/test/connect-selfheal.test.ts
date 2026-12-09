@@ -98,3 +98,20 @@ describe("POST /connections self-heals a deferred graph node", () => {
     expect(G.createConnection).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("POST /connections conversation starter outside an event", () => {
+  it("returns a generic icebreaker for a new connection", async () => {
+    G.createConnection.mockResolvedValue({ already: false, strength: 1 });
+    const res = await connect({ toUserId: OTHER });
+    expect(res.statusCode).toBe(201);
+    expect(typeof res.json().icebreaker).toBe("string");
+    expect(res.json().icebreaker.length).toBeGreaterThan(0);
+  });
+
+  it("omits the icebreaker when the two are already connected", async () => {
+    G.createConnection.mockResolvedValue({ already: true, strength: 2 });
+    const res = await connect({ toUserId: OTHER });
+    expect(res.json().status).toBe("already_connected");
+    expect(res.json().icebreaker).toBeUndefined();
+  });
+});

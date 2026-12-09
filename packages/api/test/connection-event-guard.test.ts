@@ -94,9 +94,11 @@ describe("POST /connections event-attendance guard", () => {
     expect(res.statusCode).toBe(201);
     // eventId dropped -> createConnection called WITHOUT an event id.
     expect(G.createConnection).toHaveBeenCalledWith(CALLER, OTHER, undefined);
-    // No event side-effects: not on the wall, no icebreaker returned.
+    // No event side-effects: not on the wall, and the starter is the generic
+    // out-of-event kind rather than one of the event's own.
     expect(G.invalidateEventGraph).not.toHaveBeenCalled();
-    expect(res.json().icebreaker).toBeUndefined();
+    expect(res.json().icebreaker).toEqual(expect.any(String));
+    expect(res.json().icebreaker).not.toBe("Hi there");
   });
 
   it("both checked in -> event-tagged connection with wall refresh + icebreaker", async () => {

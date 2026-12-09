@@ -46,9 +46,7 @@ const styles = StyleSheet.create({
 
         ...StyleSheet.absoluteFill,
 
-        justifyContent: "center",
-
-        alignItems: "center",
+        justifyContent: "flex-end",
 
         backgroundColor: "rgba(5,8,15,.28)",
 

@@ -55,10 +55,9 @@ export default function EventPreview({ visible, eventName, location, icebreaker,
 
 const styles = StyleSheet.create({
   sheet: {
-    position: "absolute",
-    left: 20,
-    right: 20,
-    bottom: 30,
+    alignSelf: "stretch",
+    marginHorizontal: 20,
+    marginBottom: 30,
     borderRadius: 28,
     backgroundColor: "rgba(18,24,38,.96)",
     padding: 24,

@@ -342,9 +342,9 @@ export function QRCard({
                             >
                                 <Text style={styles.link}>
 
-                                    {profile.social_links.length}
-                                    {" "}
-                                    linked platforms
+                                    {profile.social_links.length === 0
+                                        ? "Add socials"
+                                        : `${profile.social_links.length} linked platform${profile.social_links.length === 1 ? "" : "s"}`}
 
                                 </Text>
 
