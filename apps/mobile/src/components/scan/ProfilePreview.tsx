@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -77,12 +77,7 @@ export default function ProfilePreview({
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
       {profile.socials.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.socials}
-          style={styles.socialsScroll}
-        >
+        <View style={styles.socials}>
           {profile.socials.map((s) => {
             const badge = PLATFORM_BADGES[s.platform] ?? DEFAULT_BADGE;
             const href = socialHref(s.platform, s.handle, s.url);
@@ -106,7 +101,7 @@ export default function ProfilePreview({
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : (
         <Text style={styles.noSocials}>No socials shared yet.</Text>
       )}
@@ -127,10 +122,9 @@ export default function ProfilePreview({
 
 const styles = StyleSheet.create({
   sheet: {
-    position: "absolute",
-    left: 20,
-    right: 20,
-    bottom: 30,
+    alignSelf: "stretch",
+    marginHorizontal: 20,
+    marginBottom: 30,
     borderRadius: 28,
     backgroundColor: "rgba(18,24,38,.96)",
     padding: 24,
@@ -147,8 +141,13 @@ const styles = StyleSheet.create({
   },
   name: { color: "white", fontWeight: "700", fontSize: 24, marginTop: 12 },
   subtitle: { color: "#A7B3D1", marginTop: 6, textAlign: "center" },
-  socialsScroll: { marginTop: 18, alignSelf: "stretch", flexGrow: 0 },
-  socials: { gap: 8, paddingHorizontal: 2 },
+  socials: {
+    marginTop: 18,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    gap: 8,
+  },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -158,7 +157,7 @@ const styles = StyleSheet.create({
     paddingRight: 14,
     borderRadius: 999,
     backgroundColor: "rgba(255,255,255,.06)",
-    maxWidth: 220,
+    maxWidth: "100%",
   },
   chipPressed: { backgroundColor: "rgba(255,255,255,.14)" },
   chipBadge: {

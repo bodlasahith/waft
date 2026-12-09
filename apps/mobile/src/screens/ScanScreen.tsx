@@ -174,7 +174,8 @@ export function ScanScreen() {
       <ScanOverlay visible={state.kind === "connection" || state.kind === "event"}>
         {state.kind === "connection" && (
           <>
-            <ConnectionAnimation
+            <View style={styles.animationArea}>
+              <ConnectionAnimation
               me={{
                 color: me?.avatar?.color ?? colors.accent,
                 shape: me?.avatar?.shape,
@@ -185,8 +186,9 @@ export function ScanScreen() {
                 shape: state.card.avatar?.shape,
                 initial: state.card.name.charAt(0),
               }}
-              alreadyConnected={state.alreadyConnected}
-            />
+                alreadyConnected={state.alreadyConnected}
+              />
+            </View>
             <ProfilePreview
               visible
               profile={state.card}
@@ -226,6 +228,8 @@ export function ScanScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  // Fills the space above the result sheet so the animation never sits under it.
+  animationArea: { flex: 1, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, padding: 24 },
   overlay: { position: "absolute", bottom: 48, left: 24, right: 24, alignItems: "center" },
   overlayText: {
