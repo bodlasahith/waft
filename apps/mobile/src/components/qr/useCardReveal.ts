@@ -6,7 +6,8 @@ import {
   Easing,
 } from 'react-native-reanimated';
 
-export function useCardReveal() {
+/** Staggered section reveal; `delay` shifts the whole sequence (ms). */
+export function useCardReveal(delay = 0) {
   const header = useSharedValue(0);
   const qr = useSharedValue(0);
   const description = useSharedValue(0);
@@ -14,7 +15,7 @@ export function useCardReveal() {
 
   useEffect(() => {
     header.value = withDelay(
-      120,
+      delay + 120,
       withTiming(1, {
         duration: 350,
         easing: Easing.out(Easing.cubic),
@@ -22,7 +23,7 @@ export function useCardReveal() {
     );
 
     qr.value = withDelay(
-      240,
+      delay + 240,
       withTiming(1, {
         duration: 450,
         easing: Easing.out(Easing.cubic),
@@ -30,7 +31,7 @@ export function useCardReveal() {
     );
 
     description.value = withDelay(
-      380,
+      delay + 380,
       withTiming(1, {
         duration: 350,
         easing: Easing.out(Easing.cubic),
@@ -38,7 +39,7 @@ export function useCardReveal() {
     );
 
     footer.value = withDelay(
-      520,
+      delay + 520,
       withTiming(1, {
         duration: 350,
         easing: Easing.out(Easing.cubic),

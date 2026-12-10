@@ -4,23 +4,28 @@ import {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
 // import { useDeviceTilt } from "./useDeviceTilt";
 import { useCardMotion } from "./useCardMotion";
 
-export function useCardAnimation() {
+/** `delay` holds the entrance until the card should appear (ms). */
+export function useCardAnimation(delay = 0) {
   const entrance = useSharedValue(0);
   const breathe = useSharedValue(0);
   // const tilt = useDeviceTilt();
   const motion = useCardMotion();
 
   useEffect(() => {
-    entrance.value = withTiming(1, {
-      duration: 700,
-      easing: Easing.out(Easing.cubic),
-    });
+    entrance.value = withDelay(
+      delay,
+      withTiming(1, {
+        duration: 700,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
 
     breathe.value = withRepeat(
       withTiming(1, {
