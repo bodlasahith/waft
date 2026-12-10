@@ -63,7 +63,7 @@ export interface BondFrame {
 /** When the bond forms (ms): the haptic, bloom, ribbon and wisps land here. */
 export const CONTACT_MS: Record<BondMode, number> = { new: 1000, again: 250 };
 
-const INK: RGB = [238, 242, 255];
+export const INK: RGB = [238, 242, 255];
 const BLOOM: RGB = [108, 140, 255];
 const WISP: RGB = [185, 200, 255];
 const STREAKS = 10;
@@ -77,7 +77,7 @@ interface Scene {
   ribbon: number;
 }
 
-function clamp01(x: number) {
+export function clamp01(x: number) {
   "worklet";
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
@@ -89,13 +89,13 @@ function easeInOut(t: number) {
   "worklet";
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
-function lerp(a: number, b: number, t: number) {
+export function lerp(a: number, b: number, t: number) {
   "worklet";
   return a + (b - a) * t;
 }
 
 /** Integer hash → [0, 1). Stable per seed, so a dot's life replays identically. */
-function hash(n: number) {
+export function hash(n: number) {
   "worklet";
   let x = n | 0;
   x = (x ^ 61) ^ (x >>> 16);
@@ -106,7 +106,7 @@ function hash(n: number) {
   return (x >>> 0) / 4294967296;
 }
 
-function color(c: RGB, a: number) {
+export function color(c: RGB, a: number) {
   "worklet";
   return Float32Array.of(c[0] / 255, c[1] / 255, c[2] / 255, a < 0 ? 0 : a > 1 ? 1 : a);
 }
@@ -135,12 +135,12 @@ function scene(t: number, mode: BondMode, width: number, p: BondParams): Scene {
   };
 }
 
-function ripple(s: number, phase: number, ts: number, amp: number) {
+export function ripple(s: number, phase: number, ts: number, amp: number) {
   "worklet";
   return amp * Math.sin(6.8 * s - ts * 2.6 + phase) * Math.sin(Math.PI * s);
 }
 
-function ribbonPath(
+export function ribbonPath(
   ax: number, ay: number, bx: number, by: number,
   half: number, phase: number, ts: number, amp: number
 ) {
