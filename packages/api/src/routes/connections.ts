@@ -140,10 +140,26 @@ export async function connectionRoutes(app: FastifyInstance) {
       icebreaker = pickGeneralIcebreaker();
     }
 
+    // A rescan tells you when, and at which event, you first met.
+    let history: { connectedSince: string; metAt?: string } | null = null;
+    if (result.already && result.since) {
+      history = { connectedSince: result.since };
+      const firstEventId = result.priorEventIds?.[0];
+      if (firstEventId) {
+        const { data: firstEvent } = await supabase
+          .from("events")
+          .select("name")
+          .eq("id", firstEventId)
+          .maybeSingle();
+        if (firstEvent?.name) history.metAt = firstEvent.name;
+      }
+    }
+
     return reply.status(201).send({
       status: result.already ? "already_connected" : "connected",
       strength: result.strength,
       ...(icebreaker ? { icebreaker } : {}),
+      ...(history ?? {}),
     });
   });
 
