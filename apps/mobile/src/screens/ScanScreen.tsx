@@ -216,7 +216,7 @@ export function ScanScreen() {
               subtitle={subtitle}
               icebreaker={state.icebreaker}
               onDone={resume}
-              delayMs={state.alreadyConnected ? 300 : 650}
+              delayMs={state.alreadyConnected ? 450 : 1150}
             />
           </>
         )}

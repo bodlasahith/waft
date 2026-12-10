@@ -42,7 +42,7 @@ export default function ProfilePreview({
   icebreaker,
   onDone,
   doneLabel = "Scan next",
-  delayMs = 650,
+  delayMs = 1150,
 }: Props) {
   const translate = useSharedValue(120);
 
