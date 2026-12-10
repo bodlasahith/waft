@@ -9,12 +9,13 @@ import Animated, {
   Easing,
 } from "react-native-reanimated";
 
-export function SpecularSweep() {
+/** One light sweep across the card, `delay` ms after mount. */
+export function SpecularSweep({ delay = 650 }: { delay?: number }) {
   const progress = useSharedValue(0);
 
   useEffect(() => {
     progress.value = withDelay(
-      650,
+      delay,
       withTiming(1, {
         duration: 900,
         easing: Easing.out(Easing.cubic),

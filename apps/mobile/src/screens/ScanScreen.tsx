@@ -8,8 +8,8 @@ import { CARD_ORIGIN } from "../config";
 import { getActiveEvent, setActiveEvent } from "../eventContext";
 import {
   ConnectionAnimation,
+  ConnectionCard,
   EventPreview,
-  ProfilePreview,
   ScanOverlay,
 } from "../components/scan";
 
@@ -210,8 +210,7 @@ export function ScanScreen() {
                 alreadyConnected={state.alreadyConnected}
               />
             </View>
-            <ProfilePreview
-              visible
+            <ConnectionCard
               profile={state.card}
               subtitle={subtitle}
               icebreaker={state.icebreaker}
