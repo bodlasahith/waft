@@ -115,3 +115,40 @@ describe("POST /connections conversation starter outside an event", () => {
     expect(res.json().icebreaker).toBeUndefined();
   });
 });
+
+describe("POST /connections history on a rescan", () => {
+  it("reports when and where the pair first met", async () => {
+    G.createConnection.mockResolvedValue({
+      already: true,
+      strength: 1,
+      since: "2026-12-09T23:38:35.944Z",
+      priorEventIds: ["11111111-1111-1111-1111-111111111111"],
+    });
+    state.resolver = (chain: SupabaseChain) =>
+      chain.table === "events" ? { data: { name: "YC Demo Day" } } : resolver(chain);
+    const res = await connect({ toUserId: OTHER });
+    expect(res.json()).toMatchObject({
+      status: "already_connected",
+      connectedSince: "2026-12-09T23:38:35.944Z",
+      metAt: "YC Demo Day",
+    });
+  });
+
+  it("omits the event when they met outside one", async () => {
+    G.createConnection.mockResolvedValue({
+      already: true,
+      strength: 1,
+      since: "2026-12-09T23:38:35.944Z",
+      priorEventIds: [],
+    });
+    const res = await connect({ toUserId: OTHER });
+    expect(res.json().connectedSince).toBe("2026-12-09T23:38:35.944Z");
+    expect(res.json().metAt).toBeUndefined();
+  });
+
+  it("adds no history to a new connection", async () => {
+    G.createConnection.mockResolvedValue({ already: false, strength: 1, since: null, priorEventIds: [] });
+    const res = await connect({ toUserId: OTHER });
+    expect(res.json().connectedSince).toBeUndefined();
+  });
+});

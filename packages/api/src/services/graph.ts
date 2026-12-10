@@ -1,4 +1,5 @@
 import { getDriver } from "../lib/neo4j.js";
+import { ageInDays, bondScore } from "./bondScore.js";
 
 export async function createPersonNode(userId: string, name: string, photoUrl?: string) {
   const session = getDriver().session();
@@ -67,7 +68,13 @@ export async function createConnection(
   fromUserId: string,
   toUserId: string,
   eventId?: string
-): Promise<{ already: boolean; strength: number } | null> {
+): Promise<{
+  already: boolean;
+  strength: number;
+  /** For an existing connection: when it was first made, and its events in order. */
+  since?: string | null;
+  priorEventIds?: string[];
+} | null> {
   const session = getDriver().session();
   try {
     const result = await session.run(
@@ -79,7 +86,10 @@ export async function createConnection(
       // r.eventId — reads tolerate it; we never write the scalar anymore.)
       `MATCH (a:Person {id: $fromUserId}), (b:Person {id: $toUserId})
        OPTIONAL MATCH (a)-[existing:WAFT]-(b)
-       WITH a, b, existing IS NOT NULL AS already
+       WITH a, b, existing IS NOT NULL AS already,
+            toString(existing.createdAt) AS since,
+            coalesce(existing.eventIds,
+                     CASE WHEN existing.eventId IS NULL THEN [] ELSE [existing.eventId] END) AS priorEventIds
        MERGE (a)-[r:WAFT]-(b)
        ON CREATE SET r.createdAt = datetime(), r.strength = 1, r.eventIds = []
        SET r.eventIds = CASE
@@ -87,12 +97,17 @@ export async function createConnection(
              WHEN $eventId IN coalesce(r.eventIds, []) THEN r.eventIds
              ELSE coalesce(r.eventIds, []) + $eventId
            END
-       RETURN already, r.strength AS strength`,
+       RETURN already, r.strength AS strength, since, priorEventIds`,
       { fromUserId, toUserId, eventId: eventId ?? null }
     );
     if (result.records.length === 0) return null;
     const record = result.records[0];
-    return { already: record.get("already"), strength: record.get("strength").toNumber() };
+    return {
+      already: record.get("already"),
+      strength: record.get("strength").toNumber(),
+      since: record.get("since") ?? null,
+      priorEventIds: (record.get("priorEventIds") as string[] | null) ?? [],
+    };
   } finally {
     await session.close();
   }
@@ -125,16 +140,26 @@ export async function getNetworkGraph(userId: string, depth: number = 2) {
        WHERE a.id IN $ids AND b.id IN $ids AND a.id < b.id
        RETURN a.id AS source, b.id AS target, coalesce(r.strength, 1) AS strength,
               toString(r.createdAt) AS createdAt,
+              size([(a)-[:ATTENDED]->(e:Event)<-[:ATTENDED]-(b) | e]) AS sharedEvents,
+              size([(a)-[:WAFT]-(m:Person)-[:WAFT]-(b) WHERE m <> a AND m <> b | m]) AS mutuals,
               coalesce(r.eventIds, CASE WHEN r.eventId IS NULL THEN [] ELSE [r.eventId] END) AS eventIds`,
       { ids }
     );
     const edges = edgeResult.records.map((r) => {
       const eventIds = (r.get("eventIds") as string[]) ?? [];
+      const createdAt = r.get("createdAt");
+      // Events the pair scanned at count even if a check-in was never recorded.
+      const sharedEvents = Math.max(r.get("sharedEvents").toNumber(), eventIds.length);
       return {
         source: r.get("source"),
         target: r.get("target"),
         strength: r.get("strength").toNumber(),
-        createdAt: r.get("createdAt"),
+        createdAt,
+        bond: bondScore({
+          sharedEvents,
+          mutuals: r.get("mutuals").toNumber(),
+          ageDays: ageInDays(createdAt),
+        }),
         eventIds,
         // Kept for the frozen mobile binary (build 13), which reads a scalar
         // edge.eventId to label an edge "an event" vs "in the wild".
