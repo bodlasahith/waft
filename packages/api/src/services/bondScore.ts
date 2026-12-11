@@ -34,3 +34,9 @@ export function ageInDays(createdAt: string | null | undefined, now = Date.now()
   const t = Date.parse(createdAt);
   return Number.isNaN(t) ? null : (now - t) / 86_400_000;
 }
+
+/** A hand-set r.bondOverride, if it's a usable 0–1 number. */
+export function overrideScore(value: unknown): number | null {
+  const n = typeof value === "number" ? value : (value as { toNumber?: () => number })?.toNumber?.();
+  return typeof n === "number" && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
+}

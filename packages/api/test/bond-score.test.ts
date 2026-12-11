@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ageInDays, bondScore } from "../src/services/bondScore";
+import { ageInDays, bondScore, overrideScore } from "../src/services/bondScore";
 
 describe("bondScore", () => {
   it("gives a fresh connection with nothing shared a modest score", () => {
@@ -34,5 +34,16 @@ describe("ageInDays", () => {
     expect(ageInDays("2026-12-09T23:38:35.944Z", now)).toBeLessThan(1);
     expect(ageInDays(null, now)).toBeNull();
     expect(ageInDays("not a date", now)).toBeNull();
+  });
+});
+
+describe("overrideScore", () => {
+  it("accepts numbers and Neo4j integers, clamps, and ignores the rest", () => {
+    expect(overrideScore(0.8)).toBe(0.8);
+    expect(overrideScore(1.7)).toBe(1);
+    expect(overrideScore({ toNumber: () => 0 })).toBe(0);
+    expect(overrideScore(null)).toBeNull();
+    expect(overrideScore("0.5")).toBeNull();
+    expect(overrideScore(NaN)).toBeNull();
   });
 });

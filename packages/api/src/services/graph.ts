@@ -1,5 +1,5 @@
 import { getDriver } from "../lib/neo4j.js";
-import { ageInDays, bondScore } from "./bondScore.js";
+import { ageInDays, bondScore, overrideScore } from "./bondScore.js";
 
 export async function createPersonNode(userId: string, name: string, photoUrl?: string) {
   const session = getDriver().session();
@@ -142,6 +142,7 @@ export async function getNetworkGraph(userId: string, depth: number = 2) {
               toString(r.createdAt) AS createdAt,
               size([(a)-[:ATTENDED]->(e:Event)<-[:ATTENDED]-(b) | e]) AS sharedEvents,
               size([(a)-[:WAFT]-(m:Person)-[:WAFT]-(b) WHERE m <> a AND m <> b | m]) AS mutuals,
+              r.bondOverride AS bondOverride,
               coalesce(r.eventIds, CASE WHEN r.eventId IS NULL THEN [] ELSE [r.eventId] END) AS eventIds`,
       { ids }
     );
@@ -155,11 +156,14 @@ export async function getNetworkGraph(userId: string, depth: number = 2) {
         target: r.get("target"),
         strength: r.get("strength").toNumber(),
         createdAt,
-        bond: bondScore({
-          sharedEvents,
-          mutuals: r.get("mutuals").toNumber(),
-          ageDays: ageInDays(createdAt),
-        }),
+        // r.bondOverride pins a score by hand (design validation on test
+        // accounts); otherwise it's computed from the pair's history.
+        bond: overrideScore(r.get("bondOverride")) ??
+          bondScore({
+            sharedEvents,
+            mutuals: r.get("mutuals").toNumber(),
+            ageDays: ageInDays(createdAt),
+          }),
         eventIds,
         // Kept for the frozen mobile binary (build 13), which reads a scalar
         // edge.eventId to label an edge "an event" vs "in the wild".
