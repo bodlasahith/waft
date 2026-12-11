@@ -16,6 +16,9 @@ import { colors as theme } from "../theme";
 import { api } from "../api";
 import { AvatarNode } from "../components/AvatarNode";
 import { DEFAULT_BADGE, PLATFORM_BADGES, socialHref } from "../socials";
+import NetworkBondLayer from "../components/bond/NetworkBondLayer";
+import { hexToRgb } from "../components/bond/bondScene";
+import { allocateDots, visualStrength, type EdgeBond } from "../components/bond/networkBonds";
 
 interface Node {
   id: string;
@@ -24,6 +27,12 @@ interface Node {
   avatarColor?: string | null;
   avatarShape?: string | null;
 }
+/** A node's color when its avatar has none: you, direct, extended. */
+function nodeColor(n?: Pick<Node, "distance">): string {
+  if (!n) return "#b8c8f5";
+  return n.distance === 0 ? "#4a7dff" : n.distance === 1 ? "#7ba0ff" : "#b8c8f5";
+}
+
 interface Edge {
   source: string;
   target: string;
@@ -31,6 +40,8 @@ interface Edge {
   createdAt?: string | null;
   eventId?: string | null;
   eventName?: string;
+  /** 0–1 waft strength from the API (shared events, mutuals, recency). */
+  bond?: number;
 }
 
 /**
@@ -107,6 +118,12 @@ function computeLayout(nodes: Node[], edges: Edge[], width: number, height: numb
     }
   }
   return pos;
+}
+
+/** Plain-language strength for the edge sheet. */
+function bondLabel(bond?: number): string {
+  const s = visualStrength(bond);
+  return s >= 0.66 ? "Strong" : s >= 0.33 ? "Steady" : "Faint";
 }
 
 export function GraphScreen() {
@@ -283,33 +300,34 @@ export function GraphScreen() {
     [graph, width, svgHeight]
   );
 
-  // Edge encoding: thickness = waft strength, opacity = mutual connections
-  // (shared neighbors pull an edge visually forward), color = whether the
-  // edge is yours or fringe. Interaction-driven styling lands with the
-  // waft-strength counters (see roadmap).
-  const edgeStyles = useMemo(() => {
-    if (!graph) return new Map<string, { opacity: number; mine: boolean }>();
-    const neighbors = new Map<string, Set<string>>();
-    for (const e of graph.edges) {
-      if (!neighbors.has(e.source)) neighbors.set(e.source, new Set());
-      if (!neighbors.has(e.target)) neighbors.set(e.target, new Set());
-      neighbors.get(e.source)!.add(e.target);
-      neighbors.get(e.target)!.add(e.source);
-    }
+  // Each edge is drawn as a bond whose look follows its waft strength; edges
+  // between other people (your extended network) sit a step quieter than yours.
+  const edgeBonds = useMemo<EdgeBond[]>(() => {
+    if (!graph || !positions) return [];
+    const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
     const meId = graph.nodes.find((n) => n.distance === 0)?.id;
-    const styles = new Map<string, { opacity: number; mine: boolean }>();
-    for (const e of graph.edges) {
-      const a = neighbors.get(e.source) ?? new Set();
-      const b = neighbors.get(e.target) ?? new Set();
-      let mutuals = 0;
-      for (const n of a) if (b.has(n)) mutuals++;
-      styles.set(`${e.source}-${e.target}`, {
-        opacity: Math.min(0.45 + mutuals * 0.25, 1),
-        mine: e.source === meId || e.target === meId,
-      });
-    }
-    return styles;
-  }, [graph]);
+    const drawable = graph.edges.filter((e) => positions.get(e.source) && positions.get(e.target));
+    const strengths = drawable.map((e) => {
+      const s = visualStrength(e.bond);
+      return e.source === meId || e.target === meId ? s : s * 0.85;
+    });
+    const dots = allocateDots(strengths);
+    return drawable.map((e, i) => {
+      const a = positions.get(e.source)!;
+      const b = positions.get(e.target)!;
+      return {
+        ax: a.x,
+        ay: a.y,
+        bx: b.x,
+        by: b.y,
+        a: hexToRgb(nodeById.get(e.source)?.avatarColor ?? nodeColor(nodeById.get(e.source))),
+        b: hexToRgb(nodeById.get(e.target)?.avatarColor ?? nodeColor(nodeById.get(e.target))),
+        s: strengths[i],
+        dots: dots[i],
+        seed: i + 1,
+      };
+    });
+  }, [graph, positions]);
 
   if (error && !graph) {
     return (
@@ -362,6 +380,7 @@ export function GraphScreen() {
       }
       {...panResponder.panHandlers}
     >
+      <NetworkBondLayer width={width} height={svgHeight} edges={edgeBonds} view={view} />
       <Svg width={width} height={svgHeight}>
         {/* background catcher: tapping empty space collapses the satellites */}
         <Rect
@@ -378,19 +397,9 @@ export function GraphScreen() {
           const a = positions.get(e.source);
           const b = positions.get(e.target);
           if (!a || !b) return null;
-          const style = edgeStyles.get(`${e.source}-${e.target}`);
           return (
             <G key={`${e.source}-${e.target}`}>
-              <Line
-                x1={a.x}
-                y1={a.y}
-                x2={b.x}
-                y2={b.y}
-                stroke={style?.mine ? theme.edgeMine : theme.edgeFringe}
-                strokeOpacity={style?.opacity ?? 0.6}
-                strokeWidth={Math.min(1 + e.strength, 5)}
-              />
-              {/* invisible fat twin so a 2px line is actually tappable */}
+              {/* the bond itself is drawn by NetworkBondLayer; this is its tap target */}
               <Line
                 x1={a.x}
                 y1={a.y}
@@ -409,7 +418,7 @@ export function GraphScreen() {
           if (!p) return null;
           const isMe = n.distance === 0;
           const r = isMe ? 26 : n.distance === 1 ? 20 : 14;
-          const fallback = isMe ? "#4a7dff" : n.distance === 1 ? "#7ba0ff" : "#b8c8f5";
+          const fallback = nodeColor(n);
           return (
             <G key={n.id}>
               {isMe && (
@@ -542,7 +551,7 @@ export function GraphScreen() {
             </Text>
             <View style={styles.socialRow}>
               <Text style={styles.socialPlatform}>Waft strength</Text>
-              <Text style={styles.socialHandle}>{selectedEdge.strength}</Text>
+              <Text style={styles.socialHandle}>{bondLabel(selectedEdge.bond)}</Text>
             </View>
             {selectedEdge.createdAt && (
               <View style={styles.socialRow}>

@@ -22,6 +22,8 @@ type ScanState =
       alreadyConnected: boolean;
       eventName?: string;
       icebreaker?: string;
+      connectedSince?: string;
+      metAt?: string;
     }
   | {
       kind: "event";
@@ -56,6 +58,18 @@ function errorMessage(e: any): string {
   if (e instanceof ApiError && e.status === 404) return "That code isn't active anymore.";
   if (e instanceof ApiError) return "Couldn't connect. Try again in a moment.";
   return "Couldn't reach Waft. Check your connection.";
+}
+
+/** "Connected since Dec 9 at YC Demo Day"; the year appears once it's not this one. */
+function connectedSinceLine(since?: string, metAt?: string): string {
+  const date = since ? new Date(since) : null;
+  if (!date || Number.isNaN(date.getTime())) return "You're already connected";
+  const day = date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
+  });
+  return metAt ? `Connected since ${day} at ${metAt}` : `Connected since ${day}`;
 }
 
 export function ScanScreen() {
@@ -143,6 +157,8 @@ export function ScanScreen() {
           alreadyConnected: result.status === "already_connected",
           eventName: activeEvent?.name,
           icebreaker: result.icebreaker,
+          connectedSince: result.connectedSince,
+          metAt: result.metAt,
         });
       } else {
         const event = await api.eventByCode(parsed.code);
@@ -172,6 +188,8 @@ export function ScanScreen() {
             ],
           } as unknown as PublicCard,
           alreadyConnected: Math.random() < 0.3,
+          connectedSince: "2026-07-18T19:02:00Z",
+          metAt: "SF Builders Night",
           icebreaker: "What's a project you'd start tomorrow if you had the time?",
         })
     : undefined;
@@ -179,7 +197,7 @@ export function ScanScreen() {
   const subtitle =
     state.kind === "connection"
       ? state.alreadyConnected
-        ? "You're already connected"
+        ? connectedSinceLine(state.connectedSince, state.metAt)
         : state.eventName
           ? `Connected at ${state.eventName}`
           : "New connection"

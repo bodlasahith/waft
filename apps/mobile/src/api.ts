@@ -93,6 +93,9 @@ export const api = {
       status: "connected" | "already_connected";
       strength: number;
       icebreaker?: string;
+      /** Rescans only: when the pair first connected, and the event, if any. */
+      connectedSince?: string;
+      metAt?: string;
     }>("/connections", {
       method: "POST",
       body: JSON.stringify({ toUserId, eventId }),
@@ -119,6 +122,8 @@ export const api = {
         createdAt: string | null;
         eventId: string | null;
         eventName?: string;
+        /** 0–1 waft strength (shared events, mutuals, recency). */
+        bond?: number;
       }[];
     }>(`/connections/me/graph?depth=${depth}`),
   userCard: (userId: string) => request<PublicCard>(`/users/${userId}/card`),
