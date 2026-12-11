@@ -33,10 +33,10 @@ export function visualStrength(bond: number | undefined): number {
 }
 
 /** Split a fixed dot budget across edges, favoring strong bonds. */
-export function allocateDots(strengths: number[], budget = 1500): number[] {
+export function allocateDots(strengths: number[], budget = 2200): number[] {
   const weights = strengths.map((s) => 0.35 + s);
   const total = weights.reduce((sum, w) => sum + w, 0) || 1;
-  return weights.map((w) => Math.max(30, Math.min(260, Math.round((budget * w) / total))));
+  return weights.map((w) => Math.max(50, Math.min(300, Math.round((budget * w) / total))));
 }
 
 export function drawNetworkBonds(canvas: SkCanvas, t: number, edges: EdgeBond[], view: GraphView) {
@@ -66,7 +66,7 @@ export function drawNetworkBonds(canvas: SkCanvas, t: number, edges: EdgeBond[],
     const cloud = lerp(12, 8, s);
     const shimmer = lerp(1.4, 0.8, s);
     const flutter = lerp(2.4, 1.0, s);
-    const dotAlpha = lerp(0.26, 0.6, s);
+    const dotAlpha = lerp(0.4, 0.72, s);
     const base = E.seed * 100003;
 
     // Bonding-orbital density between the two nuclei (λ = 1: fully formed).
@@ -116,8 +116,8 @@ export function drawNetworkBonds(canvas: SkCanvas, t: number, edges: EdgeBond[],
         TileMode.Clamp
       )
     );
-    ribbon.setAlphaf(lerp(0.3, 0.85, s));
-    canvas.drawPath(ribbonPath(E.ax, E.ay, E.bx, E.by, lerp(1.1, 3.4, s), e * 1.7, ts, flutter), ribbon);
+    ribbon.setAlphaf(lerp(0.45, 0.9, s));
+    canvas.drawPath(ribbonPath(E.ax, E.ay, E.bx, E.by, lerp(1.5, 3.8, s), e * 1.7, ts, flutter), ribbon);
     if (s > 0.5) {
       ribbon.setAlphaf(lerp(0, 0.45, (s - 0.5) * 2));
       canvas.drawPath(ribbonPath(E.ax, E.ay, E.bx, E.by, lerp(0.8, 2, s), e * 1.7 + Math.PI, ts, flutter), ribbon);

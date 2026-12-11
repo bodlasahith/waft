@@ -309,7 +309,7 @@ export function GraphScreen() {
     const drawable = graph.edges.filter((e) => positions.get(e.source) && positions.get(e.target));
     const strengths = drawable.map((e) => {
       const s = visualStrength(e.bond);
-      return e.source === meId || e.target === meId ? s : s * 0.75;
+      return e.source === meId || e.target === meId ? s : s * 0.85;
     });
     const dots = allocateDots(strengths);
     return drawable.map((e, i) => {
