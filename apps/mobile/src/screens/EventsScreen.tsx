@@ -19,6 +19,12 @@ import { CARD_ORIGIN } from "../config";
 import { setActiveEvent } from "../eventContext";
 import { computeGraphStats } from "@waft/shared";
 
+/** An event to open straight into, e.g. from a tapped event link. */
+export interface OpenEvent {
+  event: WaftEvent;
+  isHost: boolean;
+}
+
 type Mode =
   | { kind: "list" }
   | { kind: "create" }
@@ -29,10 +35,12 @@ type Mode =
  * the wall) and ones you attended (who you met there). Icebreakers are
  * AI-generated from the event name unless the host writes their own.
  */
-export function EventsScreen() {
+export function EventsScreen({ openEvent }: { openEvent?: OpenEvent | null }) {
   const [hosted, setHosted] = useState<WaftEvent[] | null>(null);
   const [attended, setAttended] = useState<WaftEvent[] | null>(null);
-  const [mode, setMode] = useState<Mode>({ kind: "list" });
+  const [mode, setMode] = useState<Mode>(
+    openEvent ? { kind: "detail", ...openEvent } : { kind: "list" }
+  );
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
