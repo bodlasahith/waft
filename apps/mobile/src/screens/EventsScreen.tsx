@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +11,7 @@ import {
 } from "react-native";
 import { colors, radii } from "../theme";
 import { AppButton } from "../components/UI";
+import * as WebBrowser from "expo-web-browser";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import QRCode from "react-native-qrcode-svg";
 import { api, WaftEvent } from "../api";
@@ -389,7 +389,11 @@ function EventDetail({
 
       {!ended ? (
         <>
-          <Pressable style={styles.wallButton} onPress={() => Linking.openURL(wallUrl)}>
+          {/* Not Linking.openURL: iOS can route our own Universal Link back here. */}
+          <Pressable
+            style={styles.wallButton}
+            onPress={() => WebBrowser.openBrowserAsync(wallUrl).catch(() => {})}
+          >
             <Text style={styles.wallButtonText}>Open live wall</Text>
           </Pressable>
           <Text style={styles.wallUrl}>{wallUrl}</Text>
