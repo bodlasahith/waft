@@ -10,6 +10,7 @@ import { supabase } from "./lib/supabase.js";
 import { userRoutes } from "./routes/users.js";
 import { groupRoutes } from "./routes/groups.js";
 import { feedbackRoutes } from "./routes/feedback.js";
+import { adminRoutes } from "./routes/admin.js";
 import { closeDriver } from "./lib/neo4j.js";
 import { subscribe } from "./lib/liveEvents.js";
 import { getEventGraph, pingGraph } from "./services/graph.js";
@@ -113,6 +114,7 @@ await app.register(eventRoutes);
 await app.register(userRoutes);
 await app.register(groupRoutes);
 await app.register(feedbackRoutes);
+await app.register(adminRoutes);
 
 // WebSocket for live event graph updates. Sends the current graph on
 // connect, then pushes fresh snapshots whenever a connection or check-in
