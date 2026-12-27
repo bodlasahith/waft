@@ -3,9 +3,17 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { colors, radii } from "../theme";
 import { AppButton } from "../components/UI";
 import { CameraView, useCameraPermissions } from "expo-camera";
-import { api, ApiError, Avatar, PublicCard } from "../api";
-import { CARD_ORIGIN } from "../config";
-import { getActiveEvent, setActiveEvent } from "../eventContext";
+import { api, Avatar, PublicCard } from "../api";
+import { getActiveEvent } from "../eventContext";
+import { parseWaftUrl } from "../links";
+import {
+  checkInWithCode,
+  CheckinResult,
+  connectionSubtitle,
+  ConnectionResult,
+  connectWithCard,
+  errorMessage,
+} from "../waftActions";
 import {
   ConnectionAnimation,
   ConnectionCard,
@@ -16,61 +24,14 @@ import {
 type ScanState =
   | { kind: "scanning" }
   | { kind: "processing" }
-  | {
-      kind: "connection";
-      card: PublicCard;
-      alreadyConnected: boolean;
-      eventName?: string;
-      icebreaker?: string;
-      connectedSince?: string;
-      metAt?: string;
-    }
-  | {
-      kind: "event";
-      event: { id: string; name: string; location?: string | null };
-      icebreaker?: string;
-    }
+  | ({ kind: "connection" } & ConnectionResult)
+  | ({ kind: "event" } & CheckinResult)
   | { kind: "error"; message: string };
 
 // How long a scan error stays on screen before the camera resumes, and how
 // long the same rejected code is ignored (the camera reports it every frame).
 const ERROR_RESUME_MS = 2500;
 const REJECT_COOLDOWN_MS = 4000;
-
-/**
- * Waft QR payloads are web URLs so native cameras work without the app:
- *   <CARD_ORIGIN>/c/<cardCode>   — a person's card
- *   <CARD_ORIGIN>/e/<eventCode>  — an event room
- */
-function parseWaftUrl(data: string): { type: "card" | "event"; code: string } | null {
-  if (!data.startsWith(`${CARD_ORIGIN}/`)) return null;
-  const [kind, code] = data.slice(CARD_ORIGIN.length + 1).split("/");
-  if (kind === "c" && code) return { type: "card", code };
-  if (kind === "e" && code) return { type: "event", code };
-  return null;
-}
-
-function errorMessage(e: any): string {
-  if (e?.status === 401) return "Sign in to connect.";
-  if (e?.body?.error === "cannot_connect_to_self") return "That's your own card!";
-  if (e?.body?.error === "event_ended") return "This event has ended.";
-  if (e?.body?.error === "not_checked_in") return "Check into the event again, then scan.";
-  if (e instanceof ApiError && e.status === 404) return "That code isn't active anymore.";
-  if (e instanceof ApiError) return "Couldn't connect. Try again in a moment.";
-  return "Couldn't reach Waft. Check your connection.";
-}
-
-/** "Connected since Dec 9 at YC Demo Day"; the year appears once it's not this one. */
-function connectedSinceLine(since?: string, metAt?: string): string {
-  const date = since ? new Date(since) : null;
-  if (!date || Number.isNaN(date.getTime())) return "You're already connected";
-  const day = date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    ...(date.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }),
-  });
-  return metAt ? `Connected since ${day} at ${metAt}` : `Connected since ${day}`;
-}
 
 export function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -145,26 +106,9 @@ export function ScanScreen() {
     setState({ kind: "processing" });
     try {
       if (parsed.type === "card") {
-        const activeEvent = getActiveEvent();
-        const card = await api.card(parsed.code);
-        const result = await api.connect(card.id, activeEvent?.id);
-        // Re-read the card now that we're connected: connection-tier socials
-        // were hidden from the pre-connect read. Fall back to what we have.
-        const fullCard = await api.card(parsed.code).catch(() => card);
-        setState({
-          kind: "connection",
-          card: fullCard,
-          alreadyConnected: result.status === "already_connected",
-          eventName: activeEvent?.name,
-          icebreaker: result.icebreaker,
-          connectedSince: result.connectedSince,
-          metAt: result.metAt,
-        });
+        setState({ kind: "connection", ...(await connectWithCard(parsed.code)) });
       } else {
-        const event = await api.eventByCode(parsed.code);
-        const result = await api.checkin(event.id);
-        setActiveEvent({ id: event.id, name: event.name });
-        setState({ kind: "event", event, icebreaker: result.icebreaker });
+        setState({ kind: "event", ...(await checkInWithCode(parsed.code)) });
       }
     } catch (e: any) {
       fail(errorMessage(e), data);
@@ -194,14 +138,7 @@ export function ScanScreen() {
         })
     : undefined;
 
-  const subtitle =
-    state.kind === "connection"
-      ? state.alreadyConnected
-        ? connectedSinceLine(state.connectedSince, state.metAt)
-        : state.eventName
-          ? `Connected at ${state.eventName}`
-          : "New connection"
-      : undefined;
+  const subtitle = state.kind === "connection" ? connectionSubtitle(state) : undefined;
 
   return (
     <View style={styles.container}>

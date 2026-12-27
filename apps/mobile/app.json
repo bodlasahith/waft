@@ -10,6 +10,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.getwaft.app",
       "usesAppleSignIn": true,
+      "associatedDomains": [
+        "applinks:getwaft.app"
+      ],
       "icon": {
         "dark": "./assets/icon.png",
         "light": "./assets/icon-light.png"

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,12 +11,19 @@ import {
 } from "react-native";
 import { colors, radii } from "../theme";
 import { AppButton } from "../components/UI";
+import * as WebBrowser from "expo-web-browser";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import QRCode from "react-native-qrcode-svg";
 import { api, WaftEvent } from "../api";
 import { CARD_ORIGIN } from "../config";
 import { setActiveEvent } from "../eventContext";
 import { computeGraphStats } from "@waft/shared";
+
+/** An event to open straight into, e.g. from a tapped event link. */
+export interface OpenEvent {
+  event: WaftEvent;
+  isHost: boolean;
+}
 
 type Mode =
   | { kind: "list" }
@@ -29,10 +35,12 @@ type Mode =
  * the wall) and ones you attended (who you met there). Icebreakers are
  * AI-generated from the event name unless the host writes their own.
  */
-export function EventsScreen() {
+export function EventsScreen({ openEvent }: { openEvent?: OpenEvent | null }) {
   const [hosted, setHosted] = useState<WaftEvent[] | null>(null);
   const [attended, setAttended] = useState<WaftEvent[] | null>(null);
-  const [mode, setMode] = useState<Mode>({ kind: "list" });
+  const [mode, setMode] = useState<Mode>(
+    openEvent ? { kind: "detail", ...openEvent } : { kind: "list" }
+  );
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -381,7 +389,11 @@ function EventDetail({
 
       {!ended ? (
         <>
-          <Pressable style={styles.wallButton} onPress={() => Linking.openURL(wallUrl)}>
+          {/* Not Linking.openURL: iOS can route our own Universal Link back here. */}
+          <Pressable
+            style={styles.wallButton}
+            onPress={() => WebBrowser.openBrowserAsync(wallUrl).catch(() => {})}
+          >
             <Text style={styles.wallButtonText}>Open live wall</Text>
           </Pressable>
           <Text style={styles.wallUrl}>{wallUrl}</Text>

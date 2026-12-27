@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import * as Sentry from "@sentry/react-native";
+import * as WebBrowser from "expo-web-browser";
 import { colors, radii } from "./src/theme";
 
 // Crash + error reporting. No-op without a DSN (local dev), active in
@@ -24,6 +25,9 @@ import { Session } from "@supabase/supabase-js";
 import { supabase } from "./src/supabase";
 import { api, ApiError } from "./src/api";
 import { takePendingAppleName } from "./src/appleName";
+import { CARD_ORIGIN } from "./src/config";
+import { useIncomingLink } from "./src/links";
+import { LinkSheet } from "./src/components/LinkSheet";
 import { WaftLogo } from "./src/components/WaftLogo";
 import { SignInScreen } from "./src/screens/SignInScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -31,14 +35,14 @@ import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { CardScreen } from "./src/screens/CardScreen";
 import { ScanScreen } from "./src/screens/ScanScreen";
 import { GraphScreen } from "./src/screens/GraphScreen";
-import { EventsScreen } from "./src/screens/EventsScreen";
+import { EventsScreen, OpenEvent } from "./src/screens/EventsScreen";
 
 // Deliberately no navigation library yet — these screens don't earn one.
 const TABS = [
-  { key: "card", label: "My Card", screen: CardScreen },
-  { key: "scan", label: "Scan", screen: ScanScreen },
-  { key: "graph", label: "Network", screen: GraphScreen },
-  { key: "events", label: "Events", screen: EventsScreen },
+  { key: "card", label: "My Card" },
+  { key: "scan", label: "Scan" },
+  { key: "graph", label: "Network" },
+  { key: "events", label: "Events" },
 ] as const;
 
 type TabKey = (typeof TABS)[number]["key"];
@@ -66,6 +70,24 @@ function nameFromEmail(email?: string | null): string {
     .join(" ");
 }
 
+/** The event behind a wall link, if the user hosts or attended it. */
+async function findMyEvent(eventId: string): Promise<OpenEvent | null> {
+  const [hosted, attended] = await Promise.all([api.myEvents(), api.attendedEvents()]);
+  const mine = hosted.find((e) => e.id === eventId);
+  if (mine) return { event: mine, isHost: true };
+  const went = attended.find((e) => e.id === eventId);
+  return went ? { event: went, isHost: false } : null;
+}
+
+/** Close the in-app browser if one is up; it would cover whatever a new link shows. */
+async function dismissBrowser() {
+  try {
+    await WebBrowser.dismissBrowser();
+  } catch {
+    // None open.
+  }
+}
+
 function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
@@ -75,12 +97,18 @@ function App() {
   const [onboardName, setOnboardName] = useState("");
   const [tab, setTab] = useState<TabKey>("card");
   const [showSettings, setShowSettings] = useState(false);
+  const { link, clear: clearLink } = useIncomingLink();
+  // Set by an event link; cleared on tab switches so Events reopens on its list.
+  const [openEvent, setOpenEvent] = useState<OpenEvent | null>(null);
+  // Bumped to remount the current screen when a link changed what it shows.
+  const [screenEpoch, setScreenEpoch] = useState(0);
 
   // Quick crossfade when switching tabs.
   const tabFade = useRef(new Animated.Value(1)).current;
   function switchTab(next: TabKey) {
     setShowSettings(false);
     if (next === tab) return;
+    setOpenEvent(null);
     tabFade.setValue(0);
     setTab(next);
     Animated.timing(tabFade, { toValue: 1, duration: 220, useNativeDriver: true }).start();
@@ -102,6 +130,7 @@ function App() {
       // never on a screen (e.g. Settings) left open before signing out.
       setShowSettings(false);
       setTab("card");
+      setOpenEvent(null);
       return;
     }
     (async () => {
@@ -148,6 +177,37 @@ function App() {
     })();
   }, [session]);
 
+  useEffect(() => {
+    if (link && link.type !== "wall") dismissBrowser();
+  }, [link]);
+
+  // Live-wall links open the event in the app for its host and attendees.
+  // Everyone else, signed out included, gets the public web wall in an in-app
+  // browser. Card and event-code links wait for a profile (see LinkSheet).
+  useEffect(() => {
+    if (link?.type !== "wall" || !sessionLoaded) return;
+    if (session && profile !== "ready") return;
+    let stale = false;
+    (async () => {
+      const found = session ? await findMyEvent(link.eventId).catch(() => null) : null;
+      if (stale) return;
+      await dismissBrowser();
+      if (stale) return;
+      clearLink();
+      if (found) {
+        setShowSettings(false);
+        setOpenEvent(found);
+        setTab("events");
+        setScreenEpoch((n) => n + 1);
+      } else {
+        WebBrowser.openBrowserAsync(`${CARD_ORIGIN}/event/${link.eventId}`).catch(() => {});
+      }
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [link, session, sessionLoaded, profile, clearLink]);
+
   if (!sessionLoaded) {
     return (
       <SafeAreaView style={[styles.root, styles.center]}>
@@ -188,7 +248,7 @@ function App() {
     );
   }
 
-  const Screen = TABS.find((t) => t.key === tab)!.screen;
+  const codeLink = link && link.type !== "wall" ? link : null;
 
   return (
     <SafeAreaView style={styles.root}>
@@ -205,7 +265,11 @@ function App() {
         </Animated.View>
       ) : (
         <Animated.View style={[styles.content, { opacity: tabFade }]}>
-          <Screen />
+          {tab === "card" && <CardScreen />}
+          {/* Off while a link sheet is up, so the camera can't scan behind it. */}
+          {tab === "scan" && !codeLink && <ScanScreen />}
+          {tab === "graph" && <GraphScreen key={screenEpoch} />}
+          {tab === "events" && <EventsScreen key={screenEpoch} openEvent={openEvent} />}
         </Animated.View>
       )}
       <View style={styles.tabBarWrap}>
@@ -221,6 +285,22 @@ function App() {
           ))}
         </View>
       </View>
+      {codeLink && (
+        <LinkSheet
+          key={`${codeLink.type}/${codeLink.code}`}
+          link={codeLink}
+          onClose={clearLink}
+          onConnected={() => {
+            clearLink();
+            // The network just changed; Events may hold a half-typed form.
+            if (tab === "graph") setScreenEpoch((n) => n + 1);
+          }}
+          onCheckedIn={() => {
+            clearLink();
+            switchTab("scan");
+          }}
+        />
+      )}
     </SafeAreaView>
   );
 }
